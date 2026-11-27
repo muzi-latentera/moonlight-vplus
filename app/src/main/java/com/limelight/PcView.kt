@@ -1208,7 +1208,6 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
 
         val choices = listOf(
             BackgroundSource.Picsum to R.string.background_source_picsum,
-            BackgroundSource.Pipw   to R.string.background_source_pipw,
             BackgroundSource.None   to R.string.background_source_none,
         )
 

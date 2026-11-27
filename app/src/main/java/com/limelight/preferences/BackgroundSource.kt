@@ -113,7 +113,8 @@ sealed class BackgroundSource(val prefValue: String) {
         private const val LEGACY_KEY_TYPE = "background_image_type"
 
         // A source can initialize its superclass before its own singleton is ready.
-        private val ALL by lazy { listOf(Auto, Pipw, Picsum, Api, Local, None) }
+        // CreteOS build: the anime wallpaper source is not offered; a saved "pipw" falls back to Auto.
+        private val ALL by lazy { listOf(Auto, Picsum, Api, Local, None) }
         private var cachedResolvedTarget: ResolvedTarget? = null
         private var resolvedTargetOrientation: Int? = null
         private var resolvedTargetExtra: String? = null

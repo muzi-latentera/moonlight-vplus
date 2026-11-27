@@ -3,7 +3,6 @@
     <string-array name="background_source_names">
         <item>@string/background_source_auto</item>
         <item>@string/background_source_picsum</item>
-        <item>@string/background_source_pipw</item>
         <item>@string/background_source_api</item>
         <item>@string/background_source_local</item>
         <item>@string/background_source_none</item>
@@ -11,7 +10,6 @@
     <string-array name="background_source_values">
         <item>auto</item>
         <item>picsum</item>
-        <item>pipw</item>
         <item>api</item>
         <item>local</item>
         <item>none</item>
