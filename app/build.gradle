@@ -311,3 +311,4 @@ dependencies {
     androidTestImplementation libs.androidx.test.espresso.core
     debugImplementation libs.androidx.compose.ui.test.manifest
 }
+apply from: 'crete.gradle'

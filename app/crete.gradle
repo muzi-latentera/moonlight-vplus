@@ -1,0 +1,15 @@
+// CreteOS build of Moonlight V+: its own package and label so it installs beside the official
+// V+ app, signed with the local debug key. Applied from app/build.gradle with one line so upstream
+// changes merge cleanly. Build: ./gradlew :app:assembleNonRootCrete
+android {
+    buildTypes {
+        crete {
+            initWith release
+            applicationIdSuffix ".crete"
+            resValue "string", "app_label", "Moonlight V+ (CreteOS)"
+            resValue "string", "app_label_root", "Moonlight V+ (CreteOS)"
+            signingConfig signingConfigs.debug
+            matchingFallbacks = ['release']
+        }
+    }
+}
