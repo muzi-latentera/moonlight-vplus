@@ -51,6 +51,9 @@ class ShortcutTrampoline : ThemedActivity() {
     companion object {
         /** IPv4 address CreteOS holds a route to for this stream (CreteOS build only). */
         const val CRETE_HOST_ADDRESS_EXTRA = "CreteHostAddress"
+        const val CRETE_KEEP_STREAM_EXTRA = "CreteKeepStream"
+        const val CRETE_RESUME_STREAM_EXTRA = "CreteResumeStream"
+        const val CRETE_LOADING_ART_EXTRA = "CreteLoadingArt"
     }
     private var blockingLoadSpinner: SpinnerDialog? = null
 
@@ -204,6 +207,11 @@ class ShortcutTrampoline : ThemedActivity() {
             if (details.runningGameId == 0 || details.runningGameId == app?.appId) {
                 intentStack.add(ServerHelper.createStartIntent(this@ShortcutTrampoline, app!!, details, binder).also {
                     AppSettingsManager.forwardExternalSessionSettings(intent, it)
+                    if (BuildConfig.CRETE_BUILD && intent.getBooleanExtra(CRETE_KEEP_STREAM_EXTRA, false)) {
+                        it.putExtra(CRETE_KEEP_STREAM_EXTRA, true)
+                        intent.getByteArrayExtra(CRETE_LOADING_ART_EXTRA)?.takeIf { art -> art.size <= 180_000 }
+                            ?.let { art -> it.putExtra(CRETE_LOADING_ART_EXTRA, art) }
+                    }
                 })
                 finish()
                 startActivities(intentStack.toTypedArray())
@@ -342,7 +350,21 @@ class ShortcutTrampoline : ThemedActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        if (BuildConfig.CRETE_BUILD && intent.getBooleanExtra(CRETE_RESUME_STREAM_EXTRA, false)) {
+            val resumed = Game.resumeCreteStream(
+                intent.getStringExtra(AppView.UUID_EXTRA),
+                intent.getStringExtra(Game.EXTRA_APP_ID)?.toIntOrNull(),
+                intent.getStringExtra(Game.EXTRA_APP_NAME),
+            )
+            if (!resumed) android.widget.Toast.makeText(this, "The Moonlight stream is no longer open.",
+                android.widget.Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
+
         UiHelper.notifyNewRootView(this)
+        if (BuildConfig.CRETE_BUILD && intent.getBooleanExtra(CRETE_KEEP_STREAM_EXTRA, false))
+            setContentView(com.limelight.utils.CreteLoadingCover(this))
         val dbManager = ComputerDatabaseManager(this)
 
         uuidString = intent.getStringExtra(AppView.UUID_EXTRA)
@@ -436,8 +458,9 @@ class ShortcutTrampoline : ThemedActivity() {
         bindService(Intent(this, ComputerManagerService::class.java), serviceConnection,
                 Service.BIND_AUTO_CREATE)
 
-        blockingLoadSpinner = SpinnerDialog.displayDialog(this, resources.getString(R.string.conn_establishing_title),
-                resources.getString(R.string.applist_connect_msg), true)
+        if (!BuildConfig.CRETE_BUILD || !intent.getBooleanExtra(CRETE_KEEP_STREAM_EXTRA, false))
+            blockingLoadSpinner = SpinnerDialog.displayDialog(this, resources.getString(R.string.conn_establishing_title),
+                    resources.getString(R.string.applist_connect_msg), true)
     }
 
     override fun onStop() {

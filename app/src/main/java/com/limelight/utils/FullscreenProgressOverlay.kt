@@ -15,6 +15,8 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.preference.PreferenceManager
 import com.limelight.R
+import com.limelight.BuildConfig
+import com.limelight.ShortcutTrampoline
 import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.nvstream.http.NvApp
 import com.limelight.perfhud.PerfHudDensity
@@ -40,6 +42,9 @@ class FullscreenProgressOverlay(
     private val backgroundMode = AppBackgroundMode.read(activity)
     private var isShowing = false
     private var reconnectBackdrop: Bitmap? = null
+    private val creteCover = if (BuildConfig.CRETE_BUILD &&
+        activity.intent.getBooleanExtra(ShortcutTrampoline.CRETE_KEEP_STREAM_EXTRA, false))
+        CreteLoadingCover(activity) else null
 
     private fun isClassicPerfOverlay(activity: Activity): Boolean =
         PerfHudDensity.fromPreference(
@@ -109,6 +114,12 @@ class FullscreenProgressOverlay(
 
         activity.runOnUiThread {
             if (!isShowing) {
+                creteCover?.let { cover ->
+                    if (cover.parent == null) rootView.addView(cover,
+                        ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                    isShowing = true
+                    return@runOnUiThread
+                }
                 statusText.text = title.trim()
                 progressText.text = message
 
@@ -202,6 +213,7 @@ class FullscreenProgressOverlay(
         if (activity.isFinishing) return
 
         activity.runOnUiThread {
+            creteCover?.let { it.update(message); return@runOnUiThread }
             if (!isShowing || progressText.text == message) return@runOnUiThread
 
             // 连接阶段可能每几百毫秒就来一条：先落字再做一个短促的「tick」，
@@ -334,6 +346,7 @@ class FullscreenProgressOverlay(
         activity.runOnUiThread {
             if (isShowing) {
                 isShowing = false
+                creteCover?.let { rootView.removeView(it); return@runOnUiThread }
                 posterRequestSerial++
                 moonwax.animate().cancel()
                 statusText.animate().cancel()

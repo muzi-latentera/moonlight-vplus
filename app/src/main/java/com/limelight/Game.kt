@@ -436,10 +436,10 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         tombstonePrefs = getSharedPreferences("DecoderTombstone", 0)
 
         val globalPrefs = PreferenceManager.getDefaultSharedPreferences(this)
-        isExtremeResumeEnabled = globalPrefs.getBoolean("checkbox_extreme_resume", false) &&
-                isResumeStreamEnabled
+        isExtremeResumeEnabled = keepCreteStream ||
+            (globalPrefs.getBoolean("checkbox_extreme_resume", false) && isResumeStreamEnabled)
 
-        if (isResumeStreamEnabled) {
+        if (isResumeStreamEnabled && !keepCreteStream) {
             checkNotificationPermission()
         }
 
@@ -832,8 +832,11 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     /** Whether the resume-stream preference is enabled. */
     private val isResumeStreamEnabled: Boolean
-        get() = PreferenceManager.getDefaultSharedPreferences(this)
+        get() = keepCreteStream || PreferenceManager.getDefaultSharedPreferences(this)
             .getBoolean("checkbox_resume_stream", false)
+
+    private val keepCreteStream: Boolean
+        get() = BuildConfig.CRETE_BUILD && intent.getBooleanExtra(ShortcutTrampoline.CRETE_KEEP_STREAM_EXTRA, false)
 
     private fun shouldUseFramegen(prefs: SharedPreferences = defaultPreferences()): Boolean =
         prefConfig.videoFormat != PreferenceConfiguration.FormatOption.FORCE_PYROWAVE &&
@@ -2637,6 +2640,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     /** Accepted on the UI thread, together with connection resources and PiP state. */
     private fun onConnectionEstablished(): Boolean {
         if (!streamSession.markConnectionEstablished()) return false
+        if (keepCreteStream) creteStream = java.lang.ref.WeakReference(this)
         setMetaKeyCaptureState(grabbedInput)
         orientationManager.connected = true
         updatePipAutoEnter()
@@ -3322,7 +3326,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         if (!connected) return
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS)
+            if (!keepCreteStream && ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED
             ) {
                 ActivityCompat.requestPermissions(
@@ -4210,6 +4214,18 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     }
 
     companion object {
+        private var creteStream: java.lang.ref.WeakReference<Game>? = null
+
+        internal fun resumeCreteStream(host: String?, appId: Int?, appName: String?): Boolean {
+            val game = creteStream?.get() ?: return false
+            if (host.isNullOrBlank() || !host.equals(game.computerUuid, ignoreCase = true) ||
+                !game.connected || game.isFinishing || game.isDestroyed) return false
+            val matches = if (appId != null) appId == game.intent.getIntExtra(EXTRA_APP_ID, -1)
+                else !appName.isNullOrBlank() && appName == game.appName
+            if (!matches) return false
+            game.startActivity(Intent(game, Game::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+            return true
+        }
         private const val STATE_DISPLAY_SETTINGS_COMMITTED = "display_settings_committed"
         val REFERENCE_HORIZ_RES = 1280
         val REFERENCE_VERT_RES = 720
