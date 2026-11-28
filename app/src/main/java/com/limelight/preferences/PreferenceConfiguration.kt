@@ -1893,6 +1893,10 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
             config.useExternalDisplay = prefs.getBoolean(USE_EXTERNAL_DISPLAY_PREF_STRING, false)
 
             // 读取悬浮球设置
+            // CreteOS build: the floating ball starts off (once); the player can still turn it on.
+            if (com.limelight.BuildConfig.CRETE_BUILD && !prefs.contains("crete_float_ball_off_v1")) {
+                prefs.edit().putBoolean(ENABLE_FLOAT_BALL_PREF_STRING, false).putBoolean("crete_float_ball_off_v1", true).apply()
+            }
             config.enableFloatBall = prefs.getBoolean(ENABLE_FLOAT_BALL_PREF_STRING, DEFAULT_ENABLE_FLOAT_BALL)
             config.floatBallAutoHideDelay = prefs.getInt(FLOAT_BALL_AUTO_HIDE_DELAY_PREF_STRING, DEFAULT_FLOAT_BALL_AUTO_HIDE_DELAY)
 
