@@ -2609,7 +2609,12 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         }
     }
 
+    /** CreteOS build: the native termination code for the end-of-stream report (0 = ended normally). */
+    private var creteTerminationCode: Int? = null
+    private var creteRttMs: Int? = null
+
     override fun connectionTerminated(errorCode: Int) {
+        creteTerminationCode = errorCode
         // Decide on the same thread as frame completion; an earlier WAITING snapshot can go stale.
         runOnUiThread {
             if (destroying || isFinishing || !streamSession.hasAttemptedConnection || isChangingResolution ||
@@ -2652,6 +2657,10 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         }
         setMetaKeyCaptureState(false)
         val connection = conn
+        // CreteOS build: read the round-trip estimate while the connection still has one.
+        if (BuildConfig.CRETE_BUILD && connected) creteRttMs = runCatching {
+            (MoonBridge.getEstimatedRttInfo() shr 32).toInt().takeIf { it > 0 }
+        }.getOrNull()
         connection?.requestStop()
 
         val wasConnected = connected
@@ -2665,6 +2674,12 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         stopAudioHapticsForStream()
 
         if (wasConnected) {
+            if (BuildConfig.CRETE_BUILD) runCatching {
+                val stats = decoderRenderer?.creteSessionStats()
+                if (stats == null) LimeLog.info("CreteOS stream report: no session stats")
+                else CreteStreamReport.send(this, stats[0], stats[1],
+                    decoderRenderer?.creteLastRttMs ?: creteRttMs, stats[2], creteTerminationCode)
+            }
             orientationManager.connected = false
             updatePipAutoEnter()
 

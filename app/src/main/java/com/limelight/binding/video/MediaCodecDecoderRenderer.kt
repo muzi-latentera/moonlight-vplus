@@ -2462,6 +2462,7 @@ class MediaCodecDecoderRenderer(
         performanceInfo.renderedFps = fps.renderedFps
         performanceInfo.lostFrameRate = lostFrameRate
         performanceInfo.rttInfo = MoonBridge.getEstimatedRttInfo()
+        noteCreteRtt(performanceInfo.rttInfo)
         performanceInfo.framesWithHostProcessingLatency = lastTwo.framesWithHostProcessingLatency
         val hdr10PlusRuntime = hdr10PlusOutputObserver.snapshot()
         performanceInfo.hdrFormat = PyrowaveHdrFormatPolicy.resolve(
@@ -2806,6 +2807,7 @@ class MediaCodecDecoderRenderer(
             }
             val decodeTimeMs = lastTwo.decoderTimeMs.toFloat() / lastTwo.totalFramesReceived
             val rttInfo = MoonBridge.getEstimatedRttInfo()
+            noteCreteRtt(rttInfo)
             val lostFrameRate = lastTwo.framesLost.toFloat() / lastTwo.totalFrames * 100
             val minHostProcessingLatency = lastTwo.minHostProcessingLatency.code.toFloat() / 10
             val maxHostProcessingLatency = lastTwo.minHostProcessingLatency.code.toFloat() / 10
@@ -3139,6 +3141,25 @@ class MediaCodecDecoderRenderer(
             averageEndToEndLatency = getAverageEndToEndLatency(),
             averageDecoderLatency = getAverageDecoderLatency(),
         )
+    }
+
+    /** CreteOS build: the last round-trip estimate the stream reported (ms), for the end-of-stream report. */
+    @Volatile internal var creteLastRttMs: Int? = null
+        private set
+
+    private fun noteCreteRtt(rttInfo: Long) {
+        val rtt = (rttInfo shr 32).toInt()
+        if (rtt in 1..10_000) creteLastRttMs = rtt
+    }
+
+    /** CreteOS build: whole-stream averages [incoming FPS, rendered FPS, network frame loss %]. */
+    internal fun creteSessionStats(): FloatArray? {
+        val stats = VideoStats().apply { copy(globalVideoStats) }
+        if (stats.measurementStartTimestamp == 0L) return null
+        val fps = stats.getFps()
+        val seen = stats.totalFramesReceived + stats.framesLost
+        val loss = if (seen > 0) stats.framesLost * 100f / seen else 0f
+        return floatArrayOf(fps.receivedFps, fps.renderedFps, loss)
     }
 
     fun getAverageEndToEndLatency(): Int {
