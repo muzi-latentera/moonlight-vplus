@@ -47,6 +47,11 @@ class ShortcutTrampoline : ThemedActivity() {
 
     private var wakeHostTries = 10
     private var computer: ComputerDetails? = null
+
+    companion object {
+        /** IPv4 address CreteOS holds a route to for this stream (CreteOS build only). */
+        const val CRETE_HOST_ADDRESS_EXTRA = "CreteHostAddress"
+    }
     private var blockingLoadSpinner: SpinnerDialog? = null
 
     private var managerBinder: ComputerManagerService.ComputerManagerBinder? = null
@@ -82,6 +87,7 @@ class ShortcutTrampoline : ThemedActivity() {
                     return@launch
                 }
 
+                applyCreteHostAddress(computer!!)
                 managerBinder?.invalidateStateForComputer(computer?.uuid!!)
 
                 pollingCollectJob?.cancel()
@@ -97,6 +103,22 @@ class ShortcutTrampoline : ThemedActivity() {
         override fun onServiceDisconnected(className: ComponentName) {
             managerBinder = null
         }
+    }
+
+    /**
+     * CreteOS build only. CreteOS holds a route on one of the PC's adapters for the stream and the PC
+     * refuses this device on its other addresses, so the saved address can fail. Use the address
+     * CreteOS hands over (Windows CreteOS passes the literal IP to Moonlight the same way).
+     */
+    private fun applyCreteHostAddress(details: ComputerDetails) {
+        if (!BuildConfig.CRETE_BUILD) return
+        val address = intent.getStringExtra(CRETE_HOST_ADDRESS_EXTRA) ?: return
+        val octets = address.split('.')
+        if (octets.size != 4 || octets.any { part -> part.toIntOrNull()?.takeIf { it in 0..255 } == null }) return
+        val port = details.manualAddress?.port ?: details.localAddress?.port ?: NvHTTP.DEFAULT_HTTP_PORT
+        val tuple = ComputerDetails.AddressTuple(address, port)
+        details.manualAddress = tuple
+        details.activeAddress = tuple
     }
 
     private fun handleDetails(details: ComputerDetails) {
