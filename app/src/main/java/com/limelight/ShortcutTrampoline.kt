@@ -117,8 +117,22 @@ class ShortcutTrampoline : ThemedActivity() {
         if (octets.size != 4 || octets.any { part -> part.toIntOrNull()?.takeIf { it in 0..255 } == null }) return
         val port = details.manualAddress?.port ?: details.localAddress?.port ?: NvHTTP.DEFAULT_HTTP_PORT
         val tuple = ComputerDetails.AddressTuple(address, port)
+        // Only for this launch: the user's own manual address comes back when the trampoline closes.
+        if (!creteAddressApplied) { creteOriginalManual = details.manualAddress; creteAddressApplied = true }
         details.manualAddress = tuple
         details.activeAddress = tuple
+    }
+
+    private var creteAddressApplied = false
+    private var creteOriginalManual: ComputerDetails.AddressTuple? = null
+
+    /** Undo [applyCreteHostAddress] in the saved PC entry (a successful poll writes it to the database). */
+    private fun restoreCreteHostAddress() {
+        if (!creteAddressApplied) return
+        creteAddressApplied = false
+        val details = computer ?: return
+        details.manualAddress = creteOriginalManual
+        runCatching { managerBinder?.updateComputer(details) }
     }
 
     private fun handleDetails(details: ComputerDetails) {
@@ -233,6 +247,7 @@ class ShortcutTrampoline : ThemedActivity() {
     }
 
     private fun cleanupServiceBinding() {
+        restoreCreteHostAddress()
         if (managerBinder != null) {
             pollingCollectJob?.cancel()
             pollingCollectJob = null
@@ -434,6 +449,7 @@ class ShortcutTrampoline : ThemedActivity() {
 
         Dialog.closeDialogs()
 
+        restoreCreteHostAddress()
         if (managerBinder != null) {
             managerBinder?.stopPolling()
             unbindService(serviceConnection)
