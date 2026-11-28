@@ -21,7 +21,8 @@ class AndroidAudioRenderer(
     private val enableSpatializer: Boolean,
     enableSystemAudioHaptics: Boolean = false,
     onSystemAudioHapticsActiveChanged: (Boolean) -> Unit = {},
-    private val onAudioPresentationClock: (framePosition: Long, systemNanoTime: Long, sampleRate: Int) -> Unit = { _, _, _ -> }
+    private val onAudioPresentationClock: (framePosition: Long, systemNanoTime: Long, sampleRate: Int) -> Unit = { _, _, _ -> },
+    private val preferredOutput: android.media.AudioDeviceInfo? = null
 ) : AudioRenderer {
 
     private var track: AudioTrack? = null
@@ -158,6 +159,7 @@ class AndroidAudioRenderer(
 
             try {
                 track = createAudioTrack(channelConfig, sampleRate, bufferSize, lowLatency)
+                preferredOutput?.let { track?.setPreferredDevice(it) }
                 systemAudioHaptics.attach(track!!)
                 track!!.play()
 

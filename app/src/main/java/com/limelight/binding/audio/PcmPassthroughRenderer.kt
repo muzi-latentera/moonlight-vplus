@@ -24,7 +24,8 @@ class PcmPassthroughRenderer(
     private val context: Context,
     private val bufferBytes: Int = 8 * 1024,
     enableSystemAudioHaptics: Boolean = false,
-    onSystemAudioHapticsActiveChanged: (Boolean) -> Unit = {}
+    onSystemAudioHapticsActiveChanged: (Boolean) -> Unit = {},
+    private val preferredOutput: android.media.AudioDeviceInfo? = null
 ) : AudioRenderer {
 
     private var track: AudioTrack? = null
@@ -87,6 +88,7 @@ class PcmPassthroughRenderer(
             }
 
             track = builder.build()
+            preferredOutput?.let { track?.setPreferredDevice(it) }
             systemAudioHaptics.attach(track!!)
             track!!.play()
             LimeLog.info("PcmPassthroughRenderer: PCM_S16 @${sampleRate} Hz, ${audioConfiguration.channelCount}ch, buffer=$bufferSize B")

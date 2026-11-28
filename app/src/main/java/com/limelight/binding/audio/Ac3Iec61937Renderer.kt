@@ -9,7 +9,10 @@ import com.limelight.nvstream.av.audio.AudioRenderer
 import com.limelight.nvstream.jni.MoonBridge
 
 /** Opt-in AC3 carrier for devices whose raw ENCODING_AC3 route decodes to PCM. */
-class Ac3Iec61937Renderer(private val encodedBufferBytes: Int) : AudioRenderer {
+class Ac3Iec61937Renderer(
+    private val encodedBufferBytes: Int,
+    private val preferredOutput: android.media.AudioDeviceInfo? = null
+) : AudioRenderer {
     private var track: AudioTrack? = null
     private val packetizer = Ac3Iec61937Packetizer()
     private var failed = false
@@ -53,6 +56,7 @@ class Ac3Iec61937Renderer(private val encodedBufferBytes: Int) : AudioRenderer {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
                 builder.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
             track = builder.build()
+            preferredOutput?.let { track?.setPreferredDevice(it) }
             check(track!!.state == AudioTrack.STATE_INITIALIZED)
             track!!.pause()
             track!!.flush()

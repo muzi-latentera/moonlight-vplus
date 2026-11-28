@@ -835,6 +835,9 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         get() = keepCreteStream || PreferenceManager.getDefaultSharedPreferences(this)
             .getBoolean("checkbox_resume_stream", false)
 
+    private fun creteAudioId(key: String): Int? = if (BuildConfig.CRETE_BUILD)
+        intent.getIntExtra(key, -1).takeIf { it > 0 } else null
+
     private val keepCreteStream: Boolean
         get() = BuildConfig.CRETE_BUILD && intent.getBooleanExtra(ShortcutTrampoline.CRETE_KEEP_STREAM_EXTRA, false)
 
@@ -1525,7 +1528,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         if (microphoneManager != null) {
             microphoneManager?.stopMicrophoneStream()
         }
-        microphoneManager = MicrophoneManager(this, conn!!, prefConfig.enableMic)
+        microphoneManager = MicrophoneManager(this, conn!!, prefConfig.enableMic,
+                creteInitialDeviceId = creteAudioId("CreteMicrophone"))
         microphoneManager?.setStateListener(object : MicrophoneManager.MicrophoneStateListener {
             override fun onMicrophoneStateChanged(isActive: Boolean) {
                 LimeLog.info("麦克风状态改变: ${if (isActive) "激活" else "暂停"}")
@@ -3223,6 +3227,10 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
                 enableSpatializer = prefConfig.enableSpatializer,
                 passthroughBufferBytes = prefConfig.audioPassthroughBufferBytes,
                 useAc3Iec61937 = prefConfig.useAc3Iec61937,
+                preferredOutput = creteAudioId("CreteAudioOutput")?.let { id ->
+                    getSystemService(android.media.AudioManager::class.java)?.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS)
+                        ?.firstOrNull { it.id == id }
+                },
                 enableSystemAudioHaptics = enableSystemAudioHaptics,
                 onSystemAudioHapticsActiveChanged = { active ->
                     audioVibrationService?.setSystemAudioCoupledDeviceActive(active)

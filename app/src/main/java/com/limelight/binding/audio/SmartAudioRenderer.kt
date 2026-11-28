@@ -22,7 +22,8 @@ class SmartAudioRenderer(
     private val enableSystemAudioHaptics: Boolean = false,
     private val onSystemAudioHapticsActiveChanged: (Boolean) -> Unit = {},
     private val onAudioPresentationClock: (framePosition: Long, systemNanoTime: Long, sampleRate: Int) -> Unit = { _, _, _ -> },
-    private val useAc3Iec61937: Boolean = false
+    private val useAc3Iec61937: Boolean = false,
+    private val preferredOutput: android.media.AudioDeviceInfo? = null
 ) : AudioRenderer {
 
     private var delegate: AudioRenderer? = null
@@ -48,7 +49,8 @@ class SmartAudioRenderer(
                 context,
                 passthroughBufferBytes,
                 enableSystemAudioHaptics,
-                onSystemAudioHapticsActiveChanged
+                onSystemAudioHapticsActiveChanged,
+                preferredOutput
             )
             val res = pcmThru.setup(audioConfiguration, sampleRate, samplesPerFrame, codec, bitrate)
             if (res == 0) {
@@ -63,12 +65,12 @@ class SmartAudioRenderer(
 
         if (codec != MoonBridge.AUDIO_CODEC_OPUS) {
             if (useAc3Iec61937 && codec == MoonBridge.AUDIO_CODEC_AC3) {
-                val iec = Ac3Iec61937Renderer(passthroughBufferBytes)
+                val iec = Ac3Iec61937Renderer(passthroughBufferBytes, preferredOutput)
                 val res = iec.setup(audioConfiguration, sampleRate, samplesPerFrame, codec, bitrate)
                 if (res == 0) delegate = iec else iec.cleanup()
                 return res
             }
-            val passthrough = Ac3PassthroughRenderer(context, passthroughBufferBytes)
+            val passthrough = Ac3PassthroughRenderer(context, passthroughBufferBytes, preferredOutput)
             val res = passthrough.setup(audioConfiguration, sampleRate, samplesPerFrame, codec, bitrate)
             if (res == 0) {
                 LimeLog.info("SmartAudioRenderer: using Ac3PassthroughRenderer (codec=$codec)")
@@ -86,7 +88,8 @@ class SmartAudioRenderer(
             enableSpatializer,
             enableSystemAudioHaptics,
             onSystemAudioHapticsActiveChanged,
-            onAudioPresentationClock
+            onAudioPresentationClock,
+            preferredOutput
         )
         val res = pcm.setup(audioConfiguration, sampleRate, samplesPerFrame, codec, bitrate)
         if (res == 0) {

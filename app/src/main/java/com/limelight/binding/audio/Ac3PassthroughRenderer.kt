@@ -37,7 +37,8 @@ import com.limelight.nvstream.jni.MoonBridge
  */
 class Ac3PassthroughRenderer(
     private val context: Context,
-    private val bufferBytes: Int = 16 * 1024
+    private val bufferBytes: Int = 16 * 1024,
+    private val preferredOutput: android.media.AudioDeviceInfo? = null
 ) : AudioRenderer {
 
     private var track: AudioTrack? = null
@@ -140,6 +141,7 @@ class Ac3PassthroughRenderer(
                 builder.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
             }
             track = builder.build()
+            preferredOutput?.let { track?.setPreferredDevice(it) }
 
             if (track!!.state != AudioTrack.STATE_INITIALIZED) {
                 LimeLog.severe("Ac3PassthroughRenderer: AudioTrack state=${track!!.state}, not INITIALIZED")

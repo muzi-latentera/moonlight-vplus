@@ -199,6 +199,13 @@ class ShortcutTrampoline : ThemedActivity() {
         cleanupServiceBinding()
     }
 
+    private fun copyCreteAudio(target: Intent) {
+        if (!BuildConfig.CRETE_BUILD) return
+        for (key in listOf("CreteAudioOutput", "CreteMicrophone")) {
+            intent.getIntExtra(key, -1).takeIf { it > 0 }?.let { target.putExtra(key, it) }
+        }
+    }
+
     private fun launchShortcutForDetails(
         details: ComputerDetails,
         binder: ComputerManagerService.ComputerManagerBinder
@@ -207,6 +214,7 @@ class ShortcutTrampoline : ThemedActivity() {
             if (details.runningGameId == 0 || details.runningGameId == app?.appId) {
                 intentStack.add(ServerHelper.createStartIntent(this@ShortcutTrampoline, app!!, details, binder).also {
                     AppSettingsManager.forwardExternalSessionSettings(intent, it)
+                    copyCreteAudio(it)
                     if (BuildConfig.CRETE_BUILD && intent.getBooleanExtra(CRETE_KEEP_STREAM_EXTRA, false)) {
                         it.putExtra(CRETE_KEEP_STREAM_EXTRA, true)
                         intent.getByteArrayExtra(CRETE_LOADING_ART_EXTRA)?.takeIf { art -> art.size <= 180_000 }
@@ -218,6 +226,7 @@ class ShortcutTrampoline : ThemedActivity() {
             } else {
                 val startIntent = ServerHelper.createStartIntent(this@ShortcutTrampoline, app!!, details, binder)
                 AppSettingsManager.forwardExternalSessionSettings(intent, startIntent)
+                copyCreteAudio(startIntent)
 
                 UiHelper.displayQuitConfirmationDialog(this@ShortcutTrampoline, {
                     intentStack.add(startIntent)

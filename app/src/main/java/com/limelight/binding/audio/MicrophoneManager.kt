@@ -24,6 +24,7 @@ class MicrophoneManager(
     private val connection: NvConnection?,
     private var enableMic: Boolean,
     private val hostUuid: String? = null,
+    private val creteInitialDeviceId: Int? = null,
 ) {
     private var microphoneStream: MicrophoneStream? = null
     private var micButton: ImageButton? = null
@@ -374,7 +375,9 @@ class MicrophoneManager(
         var startupOverride = initialOverride
         stream = MicrophoneStream(activeConnection,
             initialInput = input@{ captureGeneration ->
-                val resolution = startupOverride ?: inputDevices.resolveSelection()
+                val sessionDevice = creteInitialDeviceId?.let { id -> inputDevices.choices().firstOrNull { it.id == id } }
+                val resolution = startupOverride ?: sessionDevice?.let { MicrophoneInputResolution.Available(it) }
+                    ?: inputDevices.resolveSelection()
                 startupOverride = null
                 val choice = when (resolution) {
                     MicrophoneInputResolution.Default -> null
@@ -433,7 +436,7 @@ class MicrophoneManager(
                         completeMicrophoneInput(effective, save = { saved ->
                             // A failed initial Bluetooth route must not publish the
                             // default as the user's saved choice.
-                            if (!initialBluetoothFallbackActive) inputDevices.saveSelection(saved)
+                            if (!initialBluetoothFallbackActive && creteInitialDeviceId == null) inputDevices.saveSelection(saved)
                         }) {
                             finishInputResult(stream, it, initial = true)
                         }
