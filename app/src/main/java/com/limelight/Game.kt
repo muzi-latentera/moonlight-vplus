@@ -2678,7 +2678,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
                 val stats = decoderRenderer?.creteSessionStats()
                 if (stats == null) LimeLog.info("CreteOS stream report: no session stats")
                 else CreteStreamReport.send(this, stats[0], stats[1],
-                    decoderRenderer?.creteLastRttMs ?: creteRttMs, stats[2], creteTerminationCode)
+                    decoderRenderer?.creteLastRttMs ?: creteRttMs, stats[2], creteTerminationCode,
+                    if (::app.isInitialized) app.appName else null)
             }
             orientationManager.connected = false
             updatePipAutoEnter()

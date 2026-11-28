@@ -20,6 +20,7 @@ internal object CreteStreamReport {
         rttMs: Int?,
         networkFrameLossPercent: Float?,
         terminationCode: Int?,
+        appName: String? = null,
     ) {
         if (!BuildConfig.CRETE_BUILD) return
         if (!incomingFps.isFinite() || !renderedFps.isFinite() || incomingFps <= 0f) {
@@ -33,6 +34,8 @@ internal object CreteStreamReport {
         rttMs?.takeIf { it > 0 }?.let { intent.putExtra("networkRttMs", it) }
         networkFrameLossPercent?.takeIf { it.isFinite() && it >= 0f }?.let { intent.putExtra("networkFrameLossPercent", it) }
         terminationCode?.takeIf { it != 0 }?.let { intent.putExtra("terminationCode", it) }
+        // CreteOS credits only its own game streams (MoonDeckStream), never a desktop stream started here.
+        appName?.takeIf { it.isNotBlank() }?.let { intent.putExtra("appName", it) }
         runCatching { context.sendBroadcast(intent, PERMISSION) }
             .onSuccess { LimeLog.info("CreteOS stream report sent: ${incomingFps}/${renderedFps} fps, rtt ${rttMs}") }
             .onFailure { LimeLog.warning("CreteOS stream report failed: ${it.message}") }
