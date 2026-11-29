@@ -2481,6 +2481,7 @@ class MediaCodecDecoderRenderer(
         performanceInfo.renderingLatencyMs = maxOf(0f, aveTotalProcessingTimeMs - decoderTimeMs)
         performanceInfo.totalTimeMs = aveTotalProcessingTimeMs
         performanceInfo.onePercentLowFps = frameIntervalTracker.getOnePercentLowFps()
+        performanceInfo.frameIntervalMs = frameIntervalTracker.meanFrameIntervalMs()
 
         perfListener.onPerfUpdateV(performanceInfo)
         perfListener.onPerfUpdateWG(performanceInfo)
@@ -2859,6 +2860,7 @@ class MediaCodecDecoderRenderer(
             performanceInfo.renderingLatencyMs = avePureRenderingLatencyMs
             performanceInfo.totalTimeMs = aveTotalProcessingTimeMs
             performanceInfo.onePercentLowFps = frameIntervalTracker.getOnePercentLowFps()
+            performanceInfo.frameIntervalMs = frameIntervalTracker.meanFrameIntervalMs()
 
             perfListener.onPerfUpdateV(performanceInfo)
             perfListener.onPerfUpdateWG(performanceInfo)

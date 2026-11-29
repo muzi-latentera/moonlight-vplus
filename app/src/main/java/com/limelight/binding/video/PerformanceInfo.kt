@@ -43,5 +43,6 @@ class PerformanceInfo {
             }
         }
     var renderingLatencyMs: Float = 0f // 渲染时间
+    var frameIntervalMs: Float = 0f
     var onePercentLowFps: Float = 0f // 1% low FPS (P99帧间隔倒数)
 }

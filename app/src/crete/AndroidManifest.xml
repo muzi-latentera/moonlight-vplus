@@ -2,4 +2,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- CreteOS build: hand stream stats to CreteOS (signature permission defined by CreteOS). -->
     <uses-permission android:name="io.latent.creteos.permission.STREAM_STATS" />
+    <application>
+        <meta-data android:name="io.latent.creteos.FPS_COUNTER_LEVELS" android:value="2" />
+        <receiver android:name=".CreteFrameCounterReceiver"
+            android:exported="true"
+            android:permission="io.latent.creteos.permission.STREAM_STATS">
+            <intent-filter><action android:name="io.latent.creteos.action.FRAME_COUNTER" /></intent-filter>
+        </receiver>
+    </application>
 </manifest>

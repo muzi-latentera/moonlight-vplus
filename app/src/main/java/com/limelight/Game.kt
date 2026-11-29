@@ -318,6 +318,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     private var externalStreamView: StreamView? = null
     lateinit var notificationOverlayManager: NotificationOverlayManager
+    private var creteFrameCounter: CreteFrameCounter? = null
     private var performanceOverlayManager: PerformanceOverlayManager? = null
     private var jitterMonitorManager: JitterMonitorManager? = null
     lateinit var cursorServiceManager: CursorServiceManager
@@ -418,6 +419,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
         volumeControlStream = AudioManager.STREAM_MUSIC
         setContentView(R.layout.activity_game)
+        if (packageName == "com.limelight.crete") creteFrameCounter = CreteFrameCounter(this)
         window.decorView.findViewById<View>(android.R.id.content).isFocusable = true
 
         targetDisplayResolver = TargetDisplayResolver(this)
@@ -1665,6 +1667,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         newConfig: Configuration
     ) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        creteFrameCounter?.setPictureInPicture(isInPictureInPictureMode)
         applyPictureInPictureUiState(isInPictureInPictureMode)
     }
 
@@ -1967,6 +1970,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     }
 
     override fun onDestroy() {
+        creteFrameCounter?.close()
+        creteFrameCounter = null
         destroying = true
         endStartWheelDisconnect(disconnect = false)
         resolutionSwitchController.cancel()
@@ -3476,6 +3481,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     }
 
     override fun onPerfUpdateV(performanceInfo: PerformanceInfo) {
+        creteFrameCounter?.update(performanceInfo)
         if (framegenCapture != null) {
             framegenAdaptiveController.onPerformanceInfo(performanceInfo)
         }

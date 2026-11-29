@@ -41,6 +41,13 @@ class FrameIntervalTracker(capacity: Int = 600) {
         return if (p99 > 0f) 1000f / p99 else 0f
     }
 
+    @Synchronized fun meanFrameIntervalMs(): Float {
+        if (count < 10) return 0f
+        var total = 0f
+        for (index in 0 until count) total += intervals[index]
+        return total / count
+    }
+
     fun clear() {
         synchronized(this) {
             count = 0
