@@ -105,6 +105,28 @@ def signer_on_device(adb, serial):
     local.unlink(missing_ok=True)
     return signer
 
+def prepare():
+    """Upstream builds from submodules plus the AlkaidLab audio-haptics SDK at the commit pinned in
+    its own CI file. Read that pin each time, so the build follows upstream's choice."""
+    git("submodule", "sync", "--recursive")
+    run("git", "submodule", "update", "--init", "--recursive")
+    ci = (ROOT / ".github/workflows/android-ci.yml").read_text("utf-8")
+    ref = next((line.split(":", 1)[1].split("#")[0].strip() for line in ci.splitlines()
+                if line.strip().startswith("AUDIO_HAPTICS_SDK_REF:")), None)
+    if not ref:
+        sys.exit("stopped: AUDIO_HAPTICS_SDK_REF not found in .github/workflows/android-ci.yml")
+    sdk = ROOT / ".deps" / "moonlight-audio-haptics"
+    if not (sdk / ".git").exists():
+        sdk.parent.mkdir(parents=True, exist_ok=True)
+        run("git", "clone", "--quiet", "https://github.com/AlkaidLab/moonlight-audio-haptics.git", sdk)
+    run("git", "fetch", "--quiet", "origin", ref, cwd=sdk)
+    run("git", "checkout", "--quiet", "--detach", ref, cwd=sdk)
+    exclude = ROOT / ".git" / "info" / "exclude"
+    if "/.deps/" not in exclude.read_text("utf-8"):
+        with exclude.open("a", encoding="utf-8") as handle:
+            handle.write("\n/.deps/\n")
+    os.environ["AUDIO_HAPTICS_SDK_DIR"] = str(sdk)
+    print(f"audio-haptics SDK at {ref[:10]}")
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -143,6 +165,7 @@ def main():
             changed = git("diff", "--stat", before, "HEAD").splitlines()
             print(f"merged: {changed[-1] if changed else 'no file changes'}")
 
+    prepare()
     project = ROOT / GRADLE_DIR if GRADLE_DIR else ROOT
     # Windows does not search the child's working folder, so name the wrapper by its full path.
     run(project / ("gradlew.bat" if os.name == "nt" else "gradlew"), *GRADLE_TASKS, "--console=plain", cwd=project)
