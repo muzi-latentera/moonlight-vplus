@@ -138,7 +138,7 @@ def main():
     parser.add_argument("--no-merge", action="store_true", help="build the current crete without merging")
     args = parser.parse_args()
 
-    if git("status", "--porcelain"):
+    if git("status", "--porcelain", "--ignore-submodules"):
         sys.exit("stopped: the working tree has changes; commit or stash them first")
     ensure_remote("fork", FORK_URL)
     ensure_remote("upstream", UPSTREAM_URL)
