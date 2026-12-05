@@ -108,8 +108,11 @@ def signer_on_device(adb, serial):
 def prepare():
     """Upstream builds from submodules plus the AlkaidLab audio-haptics SDK at the commit pinned in
     its own CI file. Read that pin each time, so the build follows upstream's choice."""
-    git("submodule", "sync", "--recursive")
-    run("git", "submodule", "update", "--init", "--recursive")
+    # Nested submodules (pyrowave > Granite > astc-encoder) pass Windows' 260-character path limit;
+    # `-c core.longpaths=true` applies to this command and the git processes it starts, nothing else.
+    long_paths = ["-c", "core.longpaths=true"] if os.name == "nt" else []
+    git(*long_paths, "submodule", "sync", "--recursive")
+    run("git", *long_paths, "submodule", "update", "--init", "--recursive")
     ci = (ROOT / ".github/workflows/android-ci.yml").read_text("utf-8")
     ref = next((line.split(":", 1)[1].split("#")[0].strip() for line in ci.splitlines()
                 if line.strip().startswith("AUDIO_HAPTICS_SDK_REF:")), None)
