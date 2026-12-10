@@ -17,7 +17,9 @@ import com.limelight.binding.input.touch.EnhancedTouchGestureRouteOwner
 import com.limelight.binding.input.touch.NativeTouchContext
 import com.limelight.binding.input.touch.RelativeTouchContext
 import com.limelight.binding.input.touch.TouchContext
+import com.limelight.binding.input.touch.TouchpadScrollScaler
 import com.limelight.binding.input.touchpad.NonRootTouchpadHandler
+import com.limelight.binding.input.touchpad.HardwareTouchpadGesture
 import com.limelight.binding.input.touchpad.TouchpadPointerSpeed
 import com.limelight.binding.input.touchpad.ScreenDs5PressureClickDetector
 import com.limelight.binding.input.touchpad.ScreenDs5ClickGestureDetector
@@ -161,9 +163,10 @@ class TouchInputHandler(private val game: Game) {
     var detectMouseMiddleDown = false     // 键盘处理也会读写
     private var relativeTouchpadRemainderX = 0f
     private var relativeTouchpadRemainderY = 0f
-    private val nonRootTouchpadHandler = NonRootTouchpadHandler {
-        game.prefConfig.hardwareTouchpadPointerSpeedPercent
-    }
+    private lateinit var nonRootTouchpadHandler: NonRootTouchpadHandler
+    private lateinit var hardwareTouchpadGesture: HardwareTouchpadGesture
+    private val systemScrollX = TouchpadScrollScaler()
+    private val systemScrollY = TouchpadScrollScaler()
     private val penPointerCoords = MotionEvent.PointerCoords()
     private val screenDs5PressureClickDetector = ScreenDs5PressureClickDetector()
     private var screenDs5PressurePointerId = MotionEvent.INVALID_POINTER_ID
@@ -186,14 +189,25 @@ class TouchInputHandler(private val game: Game) {
             return true
         }
 
+        if (Build.VERSION.SDK_INT >= 34 && game.prefConfig.usesSystemMousePointer &&
+            event.isFromSource(InputDevice.SOURCE_MOUSE) &&
+            event.classification == MotionEvent.CLASSIFICATION_TWO_FINGER_SWIPE) {
+            handleSystemTouchpadScroll(view, event)
+            return true
+        }
+
         if (!BuildConfig.ROOT_BUILD && game.prefConfig.optimizeHardwareTouchpad &&
             !hasStylusTool &&
             NonRootTouchpadHandler.isHardwareTouchpadEvent(event)) {
-            if (game.inputCaptureProvider.isCapturingActive()) {
-                nonRootTouchpadHandler.handleMotionEvent(event, game.conn)
-            } else {
-                nonRootTouchpadHandler.cancelAll(game.conn)
-            }
+            hardwareTouchpadGesture.dispatch(
+                event.deviceId, event.actionMasked, game.prefConfig.usesSystemMousePointer,
+                game.inputCaptureProvider.isCapturingActive(),
+                primaryButtonDown = event.buttonState and MotionEvent.BUTTON_PRIMARY != 0,
+                sendContacts = { nonRootTouchpadHandler.handleMotionEvent(event, game.conn) },
+                sendScroll = { sendMouseScroll(event) },
+                sendCancel = { nonRootTouchpadHandler.cancelAll(game.conn) }
+            )
+            game.cursorServiceManager.hideTouchCursor()
             return true
         }
 
@@ -304,7 +318,9 @@ class TouchInputHandler(private val game: Game) {
                         ", source: $eventSource, x: ${event.x}, y: ${event.y}" +
                         ", buttons: ${event.buttonState}"
                 )
-                updateMousePosition(view, event)
+                // Some touchpads also report mouse events while the host is processing their contacts.
+                val touchpadOwnsMotion = hardwareTouchpadGesture.ownsContacts(event.deviceId)
+                if (!touchpadOwnsMotion) updateMousePosition(view, event)
 
                 val buttonState = event.buttonState
                 val changedButtons = buttonState xor lastButtonState
@@ -331,13 +347,13 @@ class TouchInputHandler(private val game: Game) {
                     }
                 }
 
-                if (event.actionMasked == MotionEvent.ACTION_SCROLL) {
-                    game.conn?.sendMouseHighResScroll((event.getAxisValue(MotionEvent.AXIS_VSCROLL) * 120).toInt().toShort())
-                    game.conn?.sendMouseHighResHScroll((event.getAxisValue(MotionEvent.AXIS_HSCROLL) * 120).toInt().toShort())
+                if (!touchpadOwnsMotion && event.actionMasked == MotionEvent.ACTION_SCROLL) {
+                    sendMouseScroll(event)
                 }
 
                 navigationButtons.update(buttonState)
                 lastButtonState = buttonState
+                game.cursorServiceManager.hideTouchCursor()
                 return true
             }
         }
@@ -424,8 +440,7 @@ class TouchInputHandler(private val game: Game) {
                 }
 
                 if (event.actionMasked == MotionEvent.ACTION_SCROLL) {
-                    game.conn?.sendMouseHighResScroll((event.getAxisValue(MotionEvent.AXIS_VSCROLL) * 120).toInt().toShort())
-                    game.conn?.sendMouseHighResHScroll((event.getAxisValue(MotionEvent.AXIS_HSCROLL) * 120).toInt().toShort())
+                    sendMouseScroll(event)
                 }
 
                 if (changedButtons and MotionEvent.BUTTON_PRIMARY != 0) {
@@ -605,6 +620,9 @@ class TouchInputHandler(private val game: Game) {
                             twoFingerTapPending = false
                         }
                         context.touchDownEvent(coords[0].toInt(), coords[1].toInt(), event.eventTime, true)
+                        if (event.pointerCount == 1) {
+                            showTouchCursorForFinger(event, actionIndex, coords)
+                        }
                     }
                     MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_UP -> {
                         val coords = getNormalizedCoordinates(game.streamView, event.getX(actionIndex), event.getY(actionIndex))
@@ -660,6 +678,13 @@ class TouchInputHandler(private val game: Game) {
                             context.touchUpEvent(coords[0].toInt(), coords[1].toInt(), event.eventTime)
                         }
 
+                        if (event.pointerCount == 1 &&
+                            event.actionIndex == 0 &&
+                            event.getToolType(0) == MotionEvent.TOOL_TYPE_FINGER
+                        ) {
+                            showTouchCursorForFinger(event, 0, coords)
+                        }
+
                         for (tc in touchContextMap) tc?.setPointerCount(event.pointerCount - 1)
                         if (actionIndex == 0 && event.pointerCount > 1 && !context.isCancelled()) {
                             val secondCoords = getNormalizedCoordinates(game.streamView, event.getX(1), event.getY(1))
@@ -687,6 +712,9 @@ class TouchInputHandler(private val game: Game) {
                                 val cc = getNormalizedCoordinates(game.streamView, event.getX(tc.getActionIndex()), event.getY(tc.getActionIndex()))
                                 tc.touchMoveEvent(cc[0].toInt(), cc[1].toInt(), event.eventTime)
                             }
+                        }
+                        if (event.pointerCount == 1) {
+                            showTouchCursorForFinger(event, 0, getNormalizedCoordinates(game.streamView, event.getX(0), event.getY(0)))
                         }
                     }
                     MotionEvent.ACTION_CANCEL -> {
@@ -1569,6 +1597,16 @@ class TouchInputHandler(private val game: Game) {
     private fun getTouchContext(actionIndex: Int): TouchContext? =
         if (actionIndex < touchContextMap.size) touchContextMap[actionIndex] else null
 
+    private fun showTouchCursorForFinger(
+        event: MotionEvent,
+        actionIndex: Int,
+        coords: FloatArray
+    ) {
+        if (!game.cursorVisible) return
+        if (event.getToolType(actionIndex) != MotionEvent.TOOL_TYPE_FINGER) return
+        game.cursorServiceManager.showTouchCursorAt(coords[0], coords[1])
+    }
+
     private fun logIgnoredStylusBranchToolType(event: MotionEvent, pointerIndex: Int, phase: String) {
         LimeLog.warning(
             "Ignoring non-stylus tool type in stylus branch: phase=$phase" +
@@ -1638,8 +1676,42 @@ class TouchInputHandler(private val game: Game) {
             scaledY.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
     }
 
+    @RequiresApi(34)
+    private fun handleSystemTouchpadScroll(view: View?, event: MotionEvent) {
+        val ownsContacts = hardwareTouchpadGesture.ownsContacts(event.deviceId)
+        if (event.actionMasked != MotionEvent.ACTION_MOVE || ownsContacts) {
+            systemScrollX.reset()
+            systemScrollY.reset()
+            if (!ownsContacts && event.actionMasked == MotionEvent.ACTION_SCROLL) {
+                sendMouseScroll(event)
+            }
+            return
+        }
+        val conn = game.conn ?: return
+        val config = ViewConfiguration.get(view?.context ?: game)
+        // Gesture distances are in display pixels. One wheel notch is 120 units;
+        // positive vertical wheel movement scrolls up, positive horizontal scrolls right.
+        val xUnits = 120.0 / config.scaledHorizontalScrollFactor
+        val yUnits = -120.0 / config.scaledVerticalScrollFactor
+        val xAxis = MotionEvent.AXIS_GESTURE_SCROLL_X_DISTANCE
+        val yAxis = MotionEvent.AXIS_GESTURE_SCROLL_Y_DISTANCE
+        for (i in 0 until event.historySize) {
+            systemScrollX.sendWheelUnits(event.getHistoricalAxisValue(xAxis, 0, i) * xUnits, conn::sendMouseHighResHScroll)
+            systemScrollY.sendWheelUnits(event.getHistoricalAxisValue(yAxis, 0, i) * yUnits, conn::sendMouseHighResScroll)
+        }
+        systemScrollX.sendWheelUnits(event.getAxisValue(xAxis) * xUnits, conn::sendMouseHighResHScroll)
+        systemScrollY.sendWheelUnits(event.getAxisValue(yAxis) * yUnits, conn::sendMouseHighResScroll)
+    }
+
+    private fun sendMouseScroll(event: MotionEvent) {
+        game.conn?.sendMouseHighResScroll((event.getAxisValue(MotionEvent.AXIS_VSCROLL) * 120).toInt().toShort())
+        game.conn?.sendMouseHighResHScroll((event.getAxisValue(MotionEvent.AXIS_HSCROLL) * 120).toInt().toShort())
+    }
+
     fun cancelNonRootTouchpad() {
-        nonRootTouchpadHandler.cancelAll(game.conn)
+        systemScrollX.reset()
+        systemScrollY.reset()
+        hardwareTouchpadGesture.cancel { nonRootTouchpadHandler.cancelAll(game.conn) }
     }
 
     fun releaseMouseNavigationButtons() {
@@ -1650,6 +1722,11 @@ class TouchInputHandler(private val game: Game) {
      * 初始化触控上下文（由 Game 在 onCreate / prepareConnection 中调用）
      */
     fun initTouchContexts(conn: NvConnection, streamView: StreamView, prefConfig: PreferenceConfiguration) {
+        // Contact ownership and the negotiated touchpad protocol belong to this connection.
+        hardwareTouchpadGesture = HardwareTouchpadGesture()
+        nonRootTouchpadHandler = NonRootTouchpadHandler { game.prefConfig.hardwareTouchpadPointerSpeedPercent }
+        systemScrollX.reset()
+        systemScrollY.reset()
         for (i in 0 until TOUCH_CONTEXT_LENGTH) {
             absoluteTouchContextMap[i] = AbsoluteTouchContext(conn, i, streamView)
             relativeTouchContextMap[i] = RelativeTouchContext(conn, i, streamView, prefConfig)
