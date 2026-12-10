@@ -109,6 +109,12 @@ object UpdateManager {
         showToast: Boolean,
         enforceStartupInterval: Boolean
     ) {
+        // CreteOS build: upstream's update installs the official package beside this one instead of
+        // updating it. This build is updated by merging upstream into the fork, so it never offers one.
+        if (com.limelight.BuildConfig.CRETE_BUILD) {
+            if (showToast) Toast.makeText(context, "This CreteOS build is updated through CreteOS.", Toast.LENGTH_SHORT).show()
+            return
+        }
         if (isChecking.getAndSet(true)) {
             // 连点防抖：手动检查时反馈 toast，避免用户以为点了没反应
             if (showToast) {

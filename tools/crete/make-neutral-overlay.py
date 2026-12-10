@@ -42,20 +42,47 @@ def colours():
         target.write_text("\n".join(lines + ["</resources>", ""]), "utf-8")
         print(target.relative_to(ROOT), len(entries))
 
+def save_if_changed(image, dest, fmt=None, **options):
+    """Write only when the pixels differ, so re-running on another machine (another Pillow or
+    encoder version) leaves unchanged artwork alone instead of rewriting every file."""
+    if dest.exists():
+        try:
+            old = Image.open(dest).convert("RGBA")
+            if old.size == image.size and old.tobytes() == image.convert("RGBA").tobytes():
+                return
+        except OSError:
+            pass
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    image.save(dest, fmt, **options) if fmt else image.save(dest, **options)
+
+BANNER_FONTS = [
+    "/System/Library/Fonts/Supplemental/Arial Bold.ttf",       # macOS
+    "C:/Windows/Fonts/arialbd.ttf",                            # Windows
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",    # Linux
+]
+
+def banner_font(size):
+    for path in BANNER_FONTS:
+        try:
+            return ImageFont.truetype(path, size)
+        except OSError:
+            continue
+    return ImageFont.load_default()
+
 def images():
     icon = Image.open(MAIN / "mipmap-xxxhdpi/ic_launcher.png").convert("RGBA")
     # Mascot images behind the legacy icon aliases and the splash: the app's own icon.
     for rel in ["drawable-nodpi/saba.webp", "drawable-nodpi/saba_dark.webp"] + \
                [str(p.relative_to(MAIN)) for p in MAIN.glob("mipmap-*/ic_launcher_saba*.png")]:
         size = Image.open(MAIN / rel).size
-        dest = OUT / rel; dest.parent.mkdir(parents=True, exist_ok=True)
-        icon.resize(size, Image.LANCZOS).save(dest, "WEBP" if rel.endswith(".webp") else "PNG", **({"lossless": True} if rel.endswith(".webp") else {}))
+        save_if_changed(icon.resize(size, Image.LANCZOS), OUT / rel, "WEBP" if rel.endswith(".webp") else "PNG",
+                        **({"lossless": True} if rel.endswith(".webp") else {}))
     mono_size = Image.open(MAIN / "drawable-nodpi/saba_monochrome.png").size
     mono = Image.new("RGBA", mono_size, (255, 255, 255, 0)); mono.putalpha(icon.resize(mono_size, Image.LANCZOS).split()[3])
-    mono.save(OUT / "drawable-nodpi/saba_monochrome.png")
+    save_if_changed(mono, OUT / "drawable-nodpi/saba_monochrome.png", "PNG")
     # The V+ logo (watermelon with a small figure): the plain app icon on its blue tile.
     logo = Image.new("RGBA", (256, 256), (47, 109, 168, 255)); logo.alpha_composite(icon.resize((200, 200), Image.LANCZOS), (28, 28))
-    (OUT / "drawable").mkdir(parents=True, exist_ok=True); logo.save(OUT / "drawable/vplus.webp", "WEBP", lossless=True)
+    save_if_changed(logo, OUT / "drawable/vplus.webp", "WEBP", lossless=True)
     # Android TV banner: icon and name on a dark blue gradient, no figure.
     banner = Image.new("RGBA", (320, 180))
     draw = ImageDraw.Draw(banner)
@@ -69,7 +96,7 @@ def images():
     text = "Moonlight V+"
     width = draw.textlength(text, font=font)
     draw.text(((320 - width) / 2, 120), text, font=font, fill=(255, 255, 255, 255))
-    (OUT / "drawable-xhdpi").mkdir(parents=True, exist_ok=True); banner.save(OUT / "drawable-xhdpi/atv_banner.png")
+    save_if_changed(banner, OUT / "drawable-xhdpi/atv_banner.png", "PNG")
 
 def computer_icon():
     # The PC tile picture (an anime drawing upstream): a plain Material "computer" monitor.
