@@ -44,6 +44,8 @@ import java.util.UUID
 class ShortcutTrampoline : ThemedActivity() {
     private var uuidString: String? = null
     private var app: NvApp? = null
+    /** CreteOS build: an app named by CreteOS that the cached app list does not know yet (resolved live, below). */
+    private var pendingAppName: String? = null
     private val intentStack = ArrayList<Intent>()
 
     private var wakeHostTries = 10
@@ -182,6 +184,11 @@ class ShortcutTrampoline : ThemedActivity() {
                         Dialog.displayDialog(this@ShortcutTrampoline,
                                 resources.getString(R.string.conn_error_title),
                                 resources.getString(R.string.scut_not_paired),
+                                true)
+                    } else if (app == null && pendingAppName != null && !resolvePendingApp(session, binder)) {
+                        Dialog.displayDialog(this@ShortcutTrampoline,
+                                resources.getString(R.string.conn_error_title),
+                                resources.getString(R.string.scut_invalid_app_id),
                                 true)
                     } else {
                         launchShortcutForDetails(session, binder)
@@ -355,6 +362,49 @@ class ShortcutTrampoline : ThemedActivity() {
         }
     }
 
+    /** The app ID for [name] in the cached app list of the PC, or null when the list is missing or lacks it. */
+    private fun cachedAppIdByName(uuid: String, name: String): Int? = try {
+        val cacheKey = HostCacheKey.fromUuid(uuid) ?: throw IOException("Host cache identifier is unavailable")
+        val raw = CacheHelper.readInputStreamToString(CacheHelper.openCacheFileForInput(cacheDir, "applist", cacheKey))
+        if (raw.isEmpty()) null
+        else NvHTTP.getAppListByReader(StringReader(raw)).firstOrNull { it.appName == name }?.appId
+    } catch (e: IOException) {
+        null
+    } catch (e: XmlPullParserException) {
+        null
+    }
+
+    /**
+     * CreteOS build: read the PC's app list now (the host is confirmed and paired), cache it as the app list poller
+     * does, and resolve [pendingAppName]. False when the PC does not list it.
+     */
+    private suspend fun resolvePendingApp(
+        details: ComputerDetails,
+        binder: ComputerManagerService.ComputerManagerBinder,
+    ): Boolean {
+        val name = pendingAppName ?: return false
+        val address = details.activeAddress ?: return false
+        val uuid = details.uuid ?: uuidString ?: return false
+        val raw = withContext(Dispatchers.IO) {
+            runCatching {
+                NvHTTP(address, details.httpsPort, binder.getUniqueId(), "", details.serverCert,
+                    com.limelight.binding.PlatformBinding.getCryptoProvider(this@ShortcutTrampoline)).getAppListRaw()
+            }.onFailure { LimeLog.warning("CreteOS launch: app list not read: ${it.message}") }.getOrNull()
+        } ?: return false
+        HostCacheKey.fromUuid(uuid)?.let { key ->
+            runCatching {
+                CacheHelper.openCacheFileForOutput(cacheDir, "applist", key).use { CacheHelper.writeStringToOutputStream(it, raw) }
+            }
+        }
+        val appId = runCatching { NvHTTP.getAppListByReader(StringReader(raw)).firstOrNull { it.appName == name }?.appId }
+            .getOrNull() ?: return false
+        LimeLog.info("CreteOS launch: $name is app $appId on the PC")
+        setIntent(Intent(intent).putExtra(Game.EXTRA_APP_ID, appId))
+        app = NvApp(name, appId, intent.getBooleanExtra(Game.EXTRA_APP_HDR, false))
+        pendingAppName = null
+        return true
+    }
+
     private fun getLastNvAppFromPreferences(appId: Int, uuidString: String): NvApp? {
         return try {
             val cacheManager = AppCacheManager(this)
@@ -420,51 +470,19 @@ class ShortcutTrampoline : ThemedActivity() {
                 app?.setCmdList(cachedApp.cmdList.toString())
             }
         } else if (appNameString != null && appNameString.isNotEmpty()) {
-            try {
-                var appId = -1
-                val cacheKey = HostCacheKey.fromUuid(uuidString)
-                    ?: throw IOException("Host cache identifier is unavailable")
-                val rawAppList = CacheHelper.readInputStreamToString(CacheHelper.openCacheFileForInput(cacheDir, "applist", cacheKey))
-
-                if (rawAppList.isEmpty()) {
-                    Dialog.displayDialog(this@ShortcutTrampoline,
-                            resources.getString(R.string.conn_error_title),
-                            resources.getString(R.string.scut_invalid_app_id),
-                            true)
-                    return
-                }
-                val applist = NvHTTP.getAppListByReader(StringReader(rawAppList))
-
-                for (nvApp in applist) {
-                    if (nvApp.appName == appNameString) {
-                        appId = nvApp.appId
-                        break
-                    }
-                }
-                if (appId < 0) {
-                    Dialog.displayDialog(this@ShortcutTrampoline,
-                            resources.getString(R.string.conn_error_title),
-                            resources.getString(R.string.scut_invalid_app_id),
-                            true)
-                    return
-                }
+            val appId = cachedAppIdByName(uuidString!!, appNameString)
+            if (appId != null) {
                 setIntent(Intent(intent).putExtra(Game.EXTRA_APP_ID, appId))
-                app = NvApp(
-                        appNameString,
-                        appId,
-                        intent.getBooleanExtra(Game.EXTRA_APP_HDR, false))
-
+                app = NvApp(appNameString, appId, intent.getBooleanExtra(Game.EXTRA_APP_HDR, false))
                 val cachedApp = getLastNvAppFromPreferences(appId, uuidString!!)
                 if (cachedApp?.cmdList != null) {
                     app?.setCmdList(cachedApp.cmdList.toString())
                 }
-            } catch (e: IOException) {
-                Dialog.displayDialog(this@ShortcutTrampoline,
-                        resources.getString(R.string.conn_error_title),
-                        resources.getString(R.string.scut_invalid_app_id),
-                        true)
-                return
-            } catch (e: XmlPullParserException) {
+            } else if (BuildConfig.CRETE_BUILD) {
+                // Built into CreteOS, a newly paired client has no cached app list yet: ask the PC once it answers
+                // (resolvePendingApp), instead of "Provided App is not valid" (13 Dec 2026).
+                pendingAppName = appNameString
+            } else {
                 Dialog.displayDialog(this@ShortcutTrampoline,
                         resources.getString(R.string.conn_error_title),
                         resources.getString(R.string.scut_invalid_app_id),
