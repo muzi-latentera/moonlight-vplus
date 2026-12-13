@@ -3890,6 +3890,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     }
 
     override fun showGameMenu(device: GameInputDevice?): Boolean {
+        // A CreteOS stream: CreteOS's game menu is this stream's menu (Back, the Start wheel's Menu, a shortcut).
+        if (keepCreteStream) return CreteStreamControl.requestCreteMenu(this)
         return showGameMenuInternal(device, openedFromUsbShortcut = false)
     }
 
@@ -4132,6 +4134,12 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     }
 
     override fun showStartHoldWheel(device: GameInputDevice?) {
+        // A CreteOS stream: holding Start opens CreteOS's game menu (its Stream settings hold what the wheel
+        // offered) instead of this app's wheel (owner, 13 Dec).
+        if (keepCreteStream) {
+            CreteStreamControl.requestCreteMenu(this)
+            return
+        }
         runOnUiThread {
             startHoldWheelDevice = device
             startHoldWheelFeatures = startWheelFeatureState()

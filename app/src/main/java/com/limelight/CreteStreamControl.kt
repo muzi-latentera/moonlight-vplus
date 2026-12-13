@@ -116,6 +116,12 @@ internal object CreteStreamControl {
         }
     }
 
+    /** Ask CreteOS to open its game menu over this stream (needs CreteOS's signature permission to arrive). */
+    fun requestCreteMenu(context: android.content.Context): Boolean = runCatching {
+        context.sendBroadcast(Intent("io.latent.creteos.action.OPEN_GAME_MENU").setPackage("io.latent.creteos"),
+            CreteStreamReport.PERMISSION)
+    }.isSuccess
+
     /** Forget a stream that has gone (Game.onDestroy). */
     fun release(game: Game) {
         if (this.game === game) {
