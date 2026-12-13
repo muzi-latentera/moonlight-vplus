@@ -337,6 +337,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     private var externalCaptureProviderReady = false
     lateinit var notificationOverlayManager: NotificationOverlayManager
     private var creteFrameCounter: CreteFrameCounter? = null
+    /** CreteOS build: see-through until the first frame so CreteOS's launch cover stays in view (CreteSeeThrough). */
+    private var creteSeeThrough: CreteSeeThrough? = null
     private var performanceOverlayManager: PerformanceOverlayManager? = null
     private var jitterMonitorManager: JitterMonitorManager? = null
     lateinit var cursorServiceManager: CursorServiceManager
@@ -446,6 +448,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         if (BuildConfig.CRETE_BUILD) creteFrameCounter = CreteFrameCounter(this)
         // CreteOS's game menu reads and changes this stream's settings (CreteStreamControl).
         if (BuildConfig.CRETE_BUILD) CreteStreamControl.attach(this)
+        if (BuildConfig.CRETE_BUILD) creteSeeThrough = CreteSeeThrough(this).also { it.begin(keepCreteStream) }
         window.decorView.findViewById<View>(android.R.id.content).isFocusable = true
 
         targetDisplayResolver = TargetDisplayResolver(this)
@@ -1327,6 +1330,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
                     streamView.postDelayed({
                         progressOverlay?.dismiss()
                         progressOverlay = null
+                        creteSeeThrough?.end()
                     }, 48)
                 }
             }
@@ -2150,6 +2154,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     override fun onDestroy() {
         CreteStreamControl.release(this)
+        creteSeeThrough?.release()
         creteFrameCounter?.close()
         creteFrameCounter = null
         destroying = true
@@ -2641,6 +2646,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (creteSeeThrough?.active == true) return true
         if (usbForwarding?.consumes(event.device) == true) return true
         if (::prefConfig.isInitialized) screenDs5Touchpad.onScreenTouchEvent(event)
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
@@ -2679,10 +2685,13 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     }
 
     override fun handleKeyDown(event: KeyEvent): Boolean {
+        // StreamView hands controller keys here before the IME and before dispatchKeyEvent: CreteOS's cover first.
+        if (creteSeeThrough?.onKey(event) == true) return true
         return keyboardInputHandler.handleKeyDown(event)
     }
 
     override fun handleKeyUp(event: KeyEvent): Boolean {
+        if (creteSeeThrough?.onKey(event) == true) return true
         return keyboardInputHandler.handleKeyUp(event)
     }
 
@@ -2805,6 +2814,15 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             ).show()
         }
     }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // CreteOS's launch cover is up: hold B cancels, nothing else reaches the stream yet (CreteSeeThrough).
+        if (creteSeeThrough?.onKey(event) == true) return true
+        return super.dispatchKeyEvent(event)
+    }
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean =
+        creteSeeThrough?.blocksInput == true || super.dispatchGenericMotionEvent(event)
 
     override fun onGenericMotionEvent(event: MotionEvent): Boolean {
         if (usbForwarding?.consumes(event.device) == true) return true
@@ -4616,7 +4634,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     private fun applyLastSettingsToCurrentSession() {
         if (appSettingsManager != null) {
             val applied = appSettingsManager?.applyLastSettingsFromIntent(intent, prefConfig) == true
-            if (applied) {
+            // CreteOS chose this stream's settings: no notice of Moonlight's own over CreteOS's cover.
+            if (applied && !keepCreteStream) {
                 Toast.makeText(this, getString(R.string.app_last_settings_start_with_last), Toast.LENGTH_SHORT).show()
             }
         }

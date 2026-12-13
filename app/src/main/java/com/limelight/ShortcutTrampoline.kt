@@ -430,8 +430,12 @@ class ShortcutTrampoline : ThemedActivity() {
             return
         }
 
+        // Built into CreteOS, this window is see-through (Theme.CreteTrampoline) and shows nothing: CreteOS's own
+        // launch cover beneath stays in view (13 Dec, S25: a dark "Connecting to Bosgame…" screen sat over it). The
+        // separate CreteOS build of Moonlight keeps its opaque theme, so it keeps its own cover.
         UiHelper.notifyNewRootView(this)
-        if (BuildConfig.CRETE_BUILD && intent.getBooleanExtra(CRETE_KEEP_STREAM_EXTRA, false))
+        if (BuildConfig.CRETE_BUILD && intent.getBooleanExtra(CRETE_KEEP_STREAM_EXTRA, false) &&
+            !CreteSeeThrough.isTranslucent(this))
             setContentView(com.limelight.utils.CreteLoadingCover(this))
         val dbManager = ComputerDatabaseManager(this)
 

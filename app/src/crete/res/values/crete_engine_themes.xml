@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Built into CreteOS (13 Dec, S25). The trampoline only resolves the PC and the game and hands over to the stream:
+    nothing of it is shown, so CreteOS's own launch cover stays in view (its settings-coloured window flashed grey).
+    Its dialogs (a failed launch) still show over CreteOS.
+    -->
+    <style name="Theme.CreteTrampoline" parent="AppTheme">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
+
+    <!-- The stream window. From Android 11 it starts see-through (values-v30): see CreteSeeThrough. -->
+    <style name="Theme.CreteStream" parent="StreamTheme" />
+</resources>
