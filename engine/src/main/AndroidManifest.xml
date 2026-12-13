@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Moonlight V+ built into CreteOS (owner, 13 Dec 2026). Only what streaming, pairing and the stream's settings need,
+  in CreteOS's `:moonlight` process, none exported: CreteOS starts these screens by name. Left out of the app's
+  manifest: launcher entries, widget, EasyTier VPN and tile, updater, configuration sync, Firebase start-up, and
+  Moonlight's own keyboard accessibility service. Permissions: only those streaming needs beyond CreteOS's own.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.CAPTURE_KEYBOARD"
+        tools:ignore="ProtectedPermissions" />
+
+    <uses-feature android:name="android.hardware.gamepad" android:required="false" />
+    <uses-feature android:name="android.hardware.usb.host" android:required="false" />
+    <uses-feature android:name="android.hardware.sensor.gyroscope" android:required="false" />
+
+    <application>
+        <!-- Firebase never starts in CreteOS. -->
+        <provider
+            android:name="com.google.firebase.provider.FirebaseInitProvider"
+            android:authorities="${applicationId}.firebaseinitprovider"
+            tools:node="remove" />
+
+        <meta-data android:name="io.latent.creteos.MOONLIGHT_EMBEDDED" android:value="true" />
+
+        <provider
+            android:name="com.limelight.PosterContentProvider"
+            android:authorities="poster.${applicationId}"
+            android:process=":moonlight"
+            android:exported="false" />
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.clipboard_fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true"
+           >
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/clipboard_file_paths" />
+        </provider>
+
+        <activity
+            android:name="com.limelight.ShortcutTrampoline"
+            android:process=":moonlight"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity="io.latent.creteos.moonlight"
+            android:theme="@style/AppTheme"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|screenSize|smallestScreenSize|layoutDirection" />
+
+        <activity
+            android:name="com.limelight.Game"
+            android:process=":moonlight"
+            android:exported="false"
+            android:taskAffinity="io.latent.creteos.moonlight"
+            android:label="Gaming PC"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|screenSize|smallestScreenSize|layoutDirection|density"
+            android:supportsPictureInPicture="false"
+            android:resizeableActivity="true"
+            android:enableOnBackInvokedCallback="false"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustNothing|stateHidden"
+            android:theme="@style/StreamTheme"
+            android:preferMinimalPostProcessing="true" />
+
+        <!-- One-time setup: find and pair the gaming PC, stream settings. Opened from CreteOS's settings. -->
+        <activity
+            android:name="com.limelight.PcView"
+            android:process=":moonlight"
+            android:exported="false"
+            android:taskAffinity="io.latent.creteos.moonlight.setup"
+            android:label="Gaming PC"
+            android:theme="@style/Theme.App.Starting"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|screenSize|smallestScreenSize|layoutDirection" />
+        <activity android:name="com.limelight.AppView" android:process=":moonlight" android:exported="false"
+            android:theme="@style/AppTheme" android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|screenSize|smallestScreenSize|layoutDirection" />
+        <activity android:name="com.limelight.SunshineWebUiActivity" android:process=":moonlight" android:exported="false"
+            android:theme="@style/AppTheme" android:resizeableActivity="true" android:label="@string/pcview_menu_open_webui"
+            android:configChanges="mcc|mnc|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|screenSize|smallestScreenSize|layoutDirection" />
+        <activity android:name="com.limelight.preferences.AddComputerManually" android:process=":moonlight" android:exported="false"
+            android:theme="@style/AppTheme" android:resizeableActivity="true" android:windowSoftInputMode="adjustResize|stateHidden"
+            android:configChanges="mcc|mnc|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|screenSize|smallestScreenSize|layoutDirection" />
+        <activity android:name="com.limelight.preferences.StreamSettings" android:process=":moonlight" android:exported="false"
+            android:theme="@style/SettingsThemeCompat" android:resizeableActivity="true" android:label="Streaming Settings"
+            android:configChanges="mcc|mnc|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|screenSize|smallestScreenSize|layoutDirection" />
+        <activity android:name="com.limelight.preferences.StickCalibrationActivity" android:process=":moonlight"
+            android:exported="false" android:theme="@style/SettingsThemeCompat" android:label="@string/stick_calibration_title" />
+        <activity android:name="com.limelight.preferences.ControllerMouseSettingsActivity" android:process=":moonlight"
+            android:exported="false" android:theme="@style/SettingsThemeCompat" android:label="@string/title_controller_mouse_settings" />
+        <activity android:name="com.limelight.preferences.ControllerDiagnosticActivity" android:process=":moonlight"
+            android:exported="false" android:theme="@style/AppTheme" android:label="@string/title_controller_diagnostic" />
+        <activity android:name="com.limelight.preferences.CapabilityDiagnosticActivity" android:process=":moonlight"
+            android:exported="false" android:theme="@style/AppTheme" android:label="Capability Diagnostic" />
+        <activity android:name="com.limelight.preferences.OpenSourceNoticesActivity" android:process=":moonlight"
+            android:exported="false" android:theme="@style/SettingsThemeCompat" android:label="@string/open_source_title" />
+        <activity android:name="com.limelight.preferences.CrownStoreActivity" android:process=":moonlight"
+            android:exported="false" android:theme="@style/SettingsThemeCompat" android:label="@string/title_crown_store_view" />
+        <activity android:name="com.limelight.preferences.CrownEditorActivity" android:process=":moonlight"
+            android:exported="false" android:theme="@style/SettingsThemeCompat" />
+        <activity android:name="com.limelight.handbook.HandbookActivity" android:process=":moonlight"
+            android:exported="false" android:theme="@style/SettingsThemeCompat" android:label="@string/title_document_handbook" />
+        <activity android:name="com.limelight.HelpActivity" android:process=":moonlight" android:exported="false"
+            android:theme="@style/AppTheme" />
+        <activity android:name="com.limelight.AppSelectionActivity" android:process=":moonlight" android:exported="false"
+            android:theme="@style/AppDialogStyle" />
+
+        <service android:name="com.limelight.discovery.DiscoveryService" android:process=":moonlight" android:exported="false" />
+        <service android:name="com.limelight.computers.ComputerManagerService" android:process=":moonlight" android:exported="false" />
+        <service android:name="com.limelight.binding.input.driver.UsbDriverService" android:process=":moonlight" android:exported="false" />
+        <service
+            android:name="com.limelight.services.StreamNotificationService"
+            android:process=":moonlight"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
+        <!-- CreteOS's game menu: this stream's settings (CreteStreamControl), and CreteOS's frame counter. -->
+        <service android:name="com.limelight.CreteStreamControlService" android:process=":moonlight" android:exported="false" />
+        <receiver android:name="com.limelight.CreteFrameCounterReceiver"
+            android:process=":moonlight"
+            android:exported="false">
+            <intent-filter><action android:name="io.latent.creteos.action.FRAME_COUNTER" /></intent-filter>
+        </receiver>
+    </application>
+</manifest>

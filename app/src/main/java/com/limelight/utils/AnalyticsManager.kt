@@ -25,7 +25,7 @@ class AnalyticsManager private constructor(context: Context) {
     private var isSessionActive = false
 
     init {
-        if (BuildConfig.DEBUG) {
+        if (BuildConfig.DEBUG || BuildConfig.CRETE_BUILD) { // CreteOS builds send nothing anywhere
             Log.d(TAG, "Analytics disabled in debug build")
         } else {
             try {
@@ -39,7 +39,7 @@ class AnalyticsManager private constructor(context: Context) {
     }
 
     private fun canExecuteAnalytics(): Boolean {
-        if (BuildConfig.DEBUG) {
+        if (BuildConfig.DEBUG || BuildConfig.CRETE_BUILD) { // CreteOS builds send nothing anywhere
             Log.d(TAG, "Analytics disabled in debug build")
             return false
         }

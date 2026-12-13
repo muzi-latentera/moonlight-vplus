@@ -443,7 +443,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
         volumeControlStream = AudioManager.STREAM_MUSIC
         setContentView(R.layout.activity_game)
-        if (packageName == "com.limelight.crete") creteFrameCounter = CreteFrameCounter(this)
+        if (BuildConfig.CRETE_BUILD) creteFrameCounter = CreteFrameCounter(this)
         // CreteOS's game menu reads and changes this stream's settings (CreteStreamControl).
         if (BuildConfig.CRETE_BUILD) CreteStreamControl.attach(this)
         window.decorView.findViewById<View>(android.R.id.content).isFocusable = true
