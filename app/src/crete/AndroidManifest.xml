@@ -9,5 +9,9 @@
             android:permission="io.latent.creteos.permission.STREAM_STATS">
             <intent-filter><action android:name="io.latent.creteos.action.FRAME_COUNTER" /></intent-filter>
         </receiver>
+        <!-- CreteOS's game menu: this stream's settings (CreteStreamControl); only CreteOS may bind. -->
+        <service android:name=".CreteStreamControlService"
+            android:exported="true"
+            android:permission="io.latent.creteos.permission.STREAM_STATS" />
     </application>
 </manifest>

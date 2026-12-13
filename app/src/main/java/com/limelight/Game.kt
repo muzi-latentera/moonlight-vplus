@@ -444,6 +444,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         volumeControlStream = AudioManager.STREAM_MUSIC
         setContentView(R.layout.activity_game)
         if (packageName == "com.limelight.crete") creteFrameCounter = CreteFrameCounter(this)
+        // CreteOS's game menu reads and changes this stream's settings (CreteStreamControl).
+        if (BuildConfig.CRETE_BUILD) CreteStreamControl.game = this
         window.decorView.findViewById<View>(android.R.id.content).isFocusable = true
 
         targetDisplayResolver = TargetDisplayResolver(this)
@@ -2147,6 +2149,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     }
 
     override fun onDestroy() {
+        CreteStreamControl.release(this)
         creteFrameCounter?.close()
         creteFrameCounter = null
         destroying = true
