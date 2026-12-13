@@ -445,7 +445,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         setContentView(R.layout.activity_game)
         if (packageName == "com.limelight.crete") creteFrameCounter = CreteFrameCounter(this)
         // CreteOS's game menu reads and changes this stream's settings (CreteStreamControl).
-        if (BuildConfig.CRETE_BUILD) CreteStreamControl.game = this
+        if (BuildConfig.CRETE_BUILD) CreteStreamControl.attach(this)
         window.decorView.findViewById<View>(android.R.id.content).isFocusable = true
 
         targetDisplayResolver = TargetDisplayResolver(this)
@@ -3891,7 +3891,12 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     override fun showGameMenu(device: GameInputDevice?): Boolean {
         // A CreteOS stream: CreteOS's game menu is this stream's menu (Back, the Start wheel's Menu, a shortcut).
-        if (keepCreteStream) return CreteStreamControl.requestCreteMenu(this)
+        if (keepCreteStream) {
+            // If CreteOS cannot open its menu (no accessibility service, no launch it knows), this app's menu
+            // opens instead, so Disconnect stays reachable (13 Dec review).
+            CreteStreamControl.requestCreteMenu(this) { showGameMenuInternal(device, openedFromUsbShortcut = false) }
+            return true
+        }
         return showGameMenuInternal(device, openedFromUsbShortcut = false)
     }
 
@@ -4137,9 +4142,14 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         // A CreteOS stream: holding Start opens CreteOS's game menu (its Stream settings hold what the wheel
         // offered) instead of this app's wheel (owner, 13 Dec).
         if (keepCreteStream) {
-            CreteStreamControl.requestCreteMenu(this)
+            // If CreteOS cannot open its menu, this app's wheel shows after all: never no way out (13 Dec review).
+            CreteStreamControl.requestCreteMenu(this) { showOwnStartHoldWheel(device) }
             return
         }
+        showOwnStartHoldWheel(device)
+    }
+
+    private fun showOwnStartHoldWheel(device: GameInputDevice?) {
         runOnUiThread {
             startHoldWheelDevice = device
             startHoldWheelFeatures = startWheelFeatureState()

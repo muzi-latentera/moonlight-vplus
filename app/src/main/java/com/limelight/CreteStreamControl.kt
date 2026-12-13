@@ -116,11 +116,29 @@ internal object CreteStreamControl {
         }
     }
 
-    /** Ask CreteOS to open its game menu over this stream (needs CreteOS's signature permission to arrive). */
-    fun requestCreteMenu(context: android.content.Context): Boolean = runCatching {
-        context.sendBroadcast(Intent("io.latent.creteos.action.OPEN_GAME_MENU").setPackage("io.latent.creteos"),
-            CreteStreamReport.PERMISSION)
-    }.isSuccess
+    /** A new stream: its own bitrate state, never the last stream's (13 Dec review). */
+    fun attach(game: Game) {
+        this.game = game
+        requestedKbps = null
+        bitrateRefused = false
+    }
+
+    /**
+     * Ask CreteOS to open its game menu over this stream (needs CreteOS's signature permission to arrive). CreteOS
+     * answers whether it opened; if not (or it is not there), [fallback] opens this app's own menu.
+     */
+    fun requestCreteMenu(context: android.content.Context, fallback: () -> Unit) {
+        val sent = runCatching {
+            context.sendOrderedBroadcast(Intent("io.latent.creteos.action.OPEN_GAME_MENU").setPackage("io.latent.creteos"),
+                CreteStreamReport.PERMISSION,
+                object : android.content.BroadcastReceiver() {
+                    override fun onReceive(c: android.content.Context, i: Intent) {
+                        if (resultCode != android.app.Activity.RESULT_OK) fallback()
+                    }
+                }, Handler(Looper.getMainLooper()), android.app.Activity.RESULT_CANCELED, null, null)
+        }.isSuccess
+        if (!sent) fallback()
+    }
 
     /** Forget a stream that has gone (Game.onDestroy). */
     fun release(game: Game) {
@@ -140,8 +158,12 @@ class CreteStreamControlService : Service() {
         if (message.what == CreteStreamControl.MSG_PERFORM) {
             val key = message.data?.getString("item")
             val direction = message.data?.getInt("direction") ?: 0
-            if (key != null) runCatching { CreteStreamControl.perform(key, direction) }
-                .onFailure { LimeLog.warning("CreteOS could not change $key: ${it.message}") }
+            // Keys and the keyboard: CreteOS closes its menu first and asks for a short wait (13 Dec review).
+            val delayMs = (message.data?.getLong("delayMs") ?: 0L).coerceIn(0L, 2_000L)
+            if (key != null) Handler(Looper.getMainLooper()).postDelayed({
+                runCatching { CreteStreamControl.perform(key, direction) }
+                    .onFailure { LimeLog.warning("CreteOS could not change $key: ${it.message}") }
+            }, delayMs)
         }
         val reply = message.replyTo
         if (reply != null) {
