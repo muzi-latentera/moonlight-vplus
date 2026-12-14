@@ -8,6 +8,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.Message
 import android.os.Messenger
+import com.limelight.binding.input.GyroAssistantMode
 import com.limelight.nvstream.NvConnection
 
 /**
@@ -58,8 +59,16 @@ internal object CreteStreamControl {
             closesMenu = true))
         add(item("mouse", "Controller as mouse", "ACTION", detail = "Switches the PC's mouse mode on or off",
             icon = "controller", closesMenu = true))
+        add(item("gyro", "Gyro assist", "STEP", when (game.creteGyroMode()) {
+            GyroAssistantMode.OFF -> "Off"
+            GyroAssistantMode.RIGHT_STICK -> "Right stick"
+            GyroAssistantMode.MOUSE -> "Mouse"
+        }, "Turns the controller's motion into aiming", on = game.creteGyroMode() != GyroAssistantMode.OFF,
+            icon = "controller"))
         add(item("esc", "Send Esc", "ACTION", icon = "key", closesMenu = true))
         add(item("win", "Send the Windows key", "ACTION", icon = "key", closesMenu = true))
+        add(item("gameBar", "Xbox Game Bar", "ACTION", detail = "Windows + G on the gaming PC", icon = "key",
+            closesMenu = true))
         add(item("altTab", "Send Alt+Tab", "ACTION", icon = "key", closesMenu = true))
         add(item("altF4", "Send Alt+F4", "ACTION", detail = "Closes the window in front on the PC", icon = "key",
             closesMenu = true))
@@ -108,6 +117,8 @@ internal object CreteStreamControl {
             "mic" -> game.handleMicrophoneMenuAction()
             "keyboard" -> game.toggleKeyboard()
             "mouse" -> actions.execute("toggle_remote_mouse")
+            "gyro" -> game.creteCycleGyroMode()
+            "gameBar" -> actions.execute("open_game_bar")
             "esc" -> actions.execute("send_esc")
             "win" -> actions.execute("send_win")
             "altTab" -> actions.execute("send_alt_tab")

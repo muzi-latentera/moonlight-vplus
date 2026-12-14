@@ -1878,7 +1878,10 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
             val escMenuKeyStr = prefs.getString(ESC_MENU_KEY_PREF_STRING, DEFAULT_ESC_MENU_KEY.toString()) ?: DEFAULT_ESC_MENU_KEY.toString()
 
             // 读取Start键菜单设置
-            config.enableStartKeyMenu = prefs.getBoolean(ENABLE_START_KEY_MENU_PREF_STRING, DEFAULT_ENABLE_START_KEY_MENU)
+            // Built into CreteOS, Start belongs to the game (Onimusha skips a cutscene by holding it).
+            // CreteOS's own menu opens from its controller chord instead. Owner, 14 Dec 2026.
+            config.enableStartKeyMenu = !com.limelight.BuildConfig.CRETE_BUILD &&
+                prefs.getBoolean(ENABLE_START_KEY_MENU_PREF_STRING, DEFAULT_ENABLE_START_KEY_MENU)
             config.escMenuKey = try {
                 escMenuKeyStr.toInt()
             } catch (e: NumberFormatException) {

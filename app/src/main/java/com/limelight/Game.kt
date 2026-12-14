@@ -4287,6 +4287,22 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     }
 
     /**
+     * CreteOS's Stream settings shows the wheel's gyro assistant without the wheel itself, since Start
+     * belongs to the game. Cycles Off → Right stick → Mouse, saving the same two flags the wheel saved.
+     */
+    internal fun creteGyroMode(): GyroAssistantMode =
+        if (::controllerHandler.isInitialized) controllerHandler.getGyroAssistantMode() else GyroAssistantMode.OFF
+
+    internal fun creteCycleGyroMode(): GyroAssistantMode {
+        if (!::controllerHandler.isInitialized) return GyroAssistantMode.OFF
+        val order = listOf(GyroAssistantMode.OFF, GyroAssistantMode.RIGHT_STICK, GyroAssistantMode.MOUSE)
+        val next = order[(order.indexOf(controllerHandler.getGyroAssistantMode()) + 1) % order.size]
+        controllerHandler.setGyroAssistantMode(next)
+        prefConfig.writePreferences(this)
+        return next
+    }
+
+    /**
      * Disconnects after a short window in which B still calls it off. The prompt owns the input for
      * that time, so nothing pressed meanwhile reaches the game.
      */
